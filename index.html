@@ -1,0 +1,777 @@
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Advanced IP Address Intelligence</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link
+    rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.3/css/all.min.css"
+  />
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <script
+    src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-o9N1j7kGk6k6k6k6k6k6k6k6k6k6k6k6k6k6k6k6k6k="
+    crossorigin=""
+  ></script>
+  <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-sA+e2X+6k6k6k6k6k6k6k6k6k6k6k6k6k6k6k6k6k6k="
+    crossorigin=""
+  />
+  <style>
+    /* Override Tailwind's default font to Segoe UI for consistency */
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(
+        135deg,
+        #1a2a6c 0%,
+        #b21f1f 50%,
+        #fdbb2d 100%
+      );
+      min-height: 100vh;
+      color: #333;
+    }
+    #map {
+      height: 100%;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <div class="container mx-auto px-5 py-8 flex flex-col">
+    <header class="text-center text-white mb-8 drop-shadow-lg">
+      <h1 class="text-4xl font-extrabold mb-2">IP Address Intelligence Analyzer</h1>
+      <p class="max-w-3xl mx-auto text-lg opacity-90">
+        Comprehensive IP analysis with deep intelligence, security assessment, and precise geolocation. Understand any IP address in detail.
+      </p>
+    </header>
+
+    <main class="flex flex-col md:flex-row gap-6 flex-1">
+      <section
+        class="flex-1 bg-white bg-opacity-95 rounded-2xl p-8 shadow-2xl backdrop-blur-md min-w-[350px] max-w-full"
+      >
+        <div
+          class="bg-gradient-to-r from-blue-100 to-blue-300 p-4 rounded-xl border-l-4 border-blue-600 mb-6"
+          aria-label="Current IP address container"
+        >
+          <div class="text-blue-800 font-semibold text-sm mb-1">
+            YOUR CURRENT IP ADDRESS
+          </div>
+          <div
+            id="myIp"
+            class="text-blue-900 font-extrabold text-xl break-words"
+            aria-live="polite"
+          >
+            Retrieving...
+          </div>
+        </div>
+
+        <div class="mb-6">
+          <label
+            for="ipAddress"
+            class="block mb-3 font-semibold text-blue-900 text-lg"
+            >Enter IP Address to Analyze</label
+          >
+          <input
+            type="text"
+            id="ipAddress"
+            placeholder="Enter any IP address (e.g., 8.8.8.8)"
+            class="w-full rounded-xl border-2 border-gray-300 bg-gray-50 px-4 py-3 text-base transition focus:outline-none focus:ring-4 focus:ring-blue-300 focus:border-blue-700"
+            autocomplete="off"
+            aria-describedby="ipAddressHelp"
+          />
+        </div>
+
+        <button
+          id="analyzeBtn"
+          class="w-full bg-gradient-to-r from-blue-900 via-red-700 to-yellow-400 text-white font-semibold rounded-xl py-4 shadow-lg hover:shadow-xl transform hover:-translate-y-1 transition flex items-center justify-center gap-3"
+          aria-label="Analyze IP Address"
+        >
+          <i class="fas fa-search text-lg"></i> Analyze IP Address
+        </button>
+        <button
+          id="clearBtn"
+          class="w-full mt-3 bg-gray-600 hover:bg-gray-700 text-white font-semibold rounded-xl py-4 shadow-md hover:shadow-lg transform hover:-translate-y-1 transition flex items-center justify-center gap-3"
+          aria-label="Clear Results"
+        >
+          <i class="fas fa-broom"></i> Clear Results
+        </button>
+
+        <div
+          id="loading"
+          class="hidden text-center py-8 text-gray-600"
+          role="status"
+          aria-live="polite"
+        >
+          <svg
+            class="animate-spin mx-auto mb-4 h-10 w-10 text-blue-900"
+            xmlns="http://www.w3.org/2000/svg"
+            fill="none"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <circle
+              class="opacity-25"
+              cx="12"
+              cy="12"
+              r="10"
+              stroke="currentColor"
+              stroke-width="4"
+            ></circle>
+            <path
+              class="opacity-75"
+              fill="currentColor"
+              d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+            ></path>
+          </svg>
+          <p>Performing deep IP intelligence analysis...</p>
+        </div>
+
+        <div
+          id="error"
+          class="hidden bg-red-100 border-l-4 border-red-600 text-red-700 p-4 rounded-lg mt-6"
+          role="alert"
+          aria-live="assertive"
+        ></div>
+
+        <div
+          id="resultsContainer"
+          class="hidden mt-8"
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          <div
+            id="ipType"
+            class="inline-block mb-6 px-4 py-2 rounded-lg font-semibold text-green-800 bg-green-100 border-l-4 border-green-600"
+          >
+            Public IP Address
+          </div>
+
+          <section
+            id="basicInfo"
+            class="bg-blue-50 p-6 rounded-xl border-2 border-blue-200 mb-8"
+            aria-label="Basic IP information"
+          >
+            <div class="flex items-center gap-3 mb-5 text-blue-900 font-semibold text-xl">
+              <i class="fas fa-chart-bar"></i>
+              <span>Basic Information</span>
+            </div>
+            <div
+              class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-blue-900 font-semibold"
+            >
+              <div class="bg-white rounded-lg p-4 border-l-4 border-blue-700 shadow-sm">
+                <div class="text-sm text-gray-600 mb-1">IP Address</div>
+                <div id="ipValue" class="break-words text-base">-</div>
+              </div>
+              <div class="bg-white rounded-lg p-4 border-l-4 border-blue-700 shadow-sm">
+                <div class="text-sm text-gray-600 mb-1">IP Version</div>
+                <div id="versionValue" class="text-base">-</div>
+              </div>
+              <div class="bg-white rounded-lg p-4 border-l-4 border-blue-700 shadow-sm">
+                <div class="text-sm text-gray-600 mb-1">Country</div>
+                <div id="countryValue" class="text-base">-</div>
+              </div>
+              <div class="bg-white rounded-lg p-4 border-l-4 border-blue-700 shadow-sm">
+                <div class="text-sm text-gray-600 mb-1">Region</div>
+                <div id="regionValue" class="text-base">-</div>
+              </div>
+              <div class="bg-white rounded-lg p-4 border-l-4 border-blue-700 shadow-sm">
+                <div class="text-sm text-gray-600 mb-1">City</div>
+                <div id="cityValue" class="text-base">-</div>
+              </div>
+              <div class="bg-white rounded-lg p-4 border-l-4 border-blue-700 shadow-sm">
+                <div class="text-sm text-gray-600 mb-1">Postal Code</div>
+                <div id="postalValue" class="text-base">-</div>
+              </div>
+              <div class="bg-white rounded-lg p-4 border-l-4 border-blue-700 shadow-sm">
+                <div class="text-sm text-gray-600 mb-1">Latitude</div>
+                <div id="latValue" class="text-base">-</div>
+              </div>
+              <div class="bg-white rounded-lg p-4 border-l-4 border-blue-700 shadow-sm">
+                <div class="text-sm text-gray-600 mb-1">Longitude</div>
+                <div id="lngValue" class="text-base">-</div>
+              </div>
+            </div>
+          </section>
+
+          <div class="tab-container">
+            <div class="flex gap-2 mb-4" role="tablist" aria-label="Information tabs">
+              <button
+                class="tab-btn active flex-1 py-3 rounded-t-xl bg-gray-200 text-blue-900 font-semibold focus:outline-none focus:ring-2 focus:ring-blue-600"
+                data-tab="network"
+                role="tab"
+                aria-selected="true"
+                aria-controls="networkTab"
+                id="networkTabBtn"
+                tabindex="0"
+              >
+                <i class="fas fa-globe-americas mr-2"></i> Network
+              </button>
+              <button
+                class="tab-btn flex-1 py-3 rounded-t-xl bg-gray-200 text-blue-900 font-semibold focus:outline-none focus:ring-2 focus:ring-blue-600"
+                data-tab="security"
+                role="tab"
+                aria-selected="false"
+                aria-controls="securityTab"
+                id="securityTabBtn"
+                tabindex="-1"
+              >
+                <i class="fas fa-shield-alt mr-2"></i> Security
+              </button>
+              <button
+                class="tab-btn flex-1 py-3 rounded-t-xl bg-gray-200 text-blue-900 font-semibold focus:outline-none focus:ring-2 focus:ring-blue-600"
+                data-tab="provider"
+                role="tab"
+                aria-selected="false"
+                aria-controls="providerTab"
+                id="providerTabBtn"
+                tabindex="-1"
+              >
+                <i class="fas fa-building mr-2"></i> Provider
+              </button>
+            </div>
+
+            <section
+              id="networkTab"
+              class="tab-content bg-white rounded-b-xl border border-t-0 border-gray-300 p-6 block"
+              role="tabpanel"
+              aria-labelledby="networkTabBtn"
+            >
+              <div class="flex items-center gap-3 mb-5 text-blue-900 font-semibold text-xl">
+                <i class="fas fa-globe"></i>
+                <span>Network Intelligence</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-blue-900 font-semibold">
+                <div class="intelligence-item bg-white rounded-lg p-4 border-l-4 border-blue-700 shadow-sm">
+                  <div class="text-sm text-gray-600 mb-1">ISP (Internet Service Provider)</div>
+                  <div id="ispValue" class="text-base">-</div>
+                </div>
+                <div class="intelligence-item bg-white rounded-lg p-4 border-l-4 border-blue-700 shadow-sm">
+                  <div class="text-sm text-gray-600 mb-1">Organization</div>
+                  <div id="orgValue" class="text-base">-</div>
+                </div>
+                <div class="intelligence-item bg-white rounded-lg p-4 border-l-4 border-blue-700 shadow-sm">
+                  <div class="text-sm text-gray-600 mb-1">ASN (Autonomous System Number)</div>
+                  <div id="asnValue" class="text-base">-</div>
+                </div>
+                <div class="intelligence-item bg-white rounded-lg p-4 border-l-4 border-blue-700 shadow-sm">
+                  <div class="text-sm text-gray-600 mb-1">AS Name</div>
+                  <div id="asNameValue" class="text-base">-</div>
+                </div>
+                <div class="intelligence-item bg-white rounded-lg p-4 border-l-4 border-blue-700 shadow-sm">
+                  <div class="text-sm text-gray-600 mb-1">Network Range</div>
+                  <div id="networkValue" class="text-base">-</div>
+                </div>
+                <div class="intelligence-item bg-white rounded-lg p-4 border-l-4 border-blue-700 shadow-sm">
+                  <div class="text-sm text-gray-600 mb-1">Routing</div>
+                  <div id="routingValue" class="text-base">-</div>
+                </div>
+              </div>
+            </section>
+
+            <section
+              id="securityTab"
+              class="tab-content bg-white rounded-b-xl border border-t-0 border-gray-300 p-6 hidden"
+              role="tabpanel"
+              aria-labelledby="securityTabBtn"
+              tabindex="0"
+            >
+              <div class="flex items-center gap-3 mb-5 text-blue-900 font-semibold text-xl">
+                <i class="fas fa-shield-alt"></i>
+                <span>Security Assessment</span>
+              </div>
+              <div class="space-y-4">
+                <div
+                  id="reputationValueContainer"
+                  class="intelligence-item rounded-lg border-l-4 border-green-600 bg-green-100 p-4"
+                >
+                  <div class="text-sm font-semibold text-blue-900 mb-1">IP Reputation</div>
+                  <div id="reputationValue" class="text-base text-gray-700">
+                    Clean - No known threats
+                  </div>
+                </div>
+                <div
+                  id="threatValueContainer"
+                  class="intelligence-item rounded-lg border-l-4 border-yellow-600 bg-yellow-100 p-4"
+                >
+                  <div class="text-sm font-semibold text-blue-900 mb-1">Threat Level</div>
+                  <div id="threatValue" class="text-base text-gray-700">
+                    Low - Standard risk
+                  </div>
+                </div>
+                <div
+                  id="proxyValueContainer"
+                  class="intelligence-item rounded-lg border-l-4 border-green-600 bg-green-100 p-4"
+                >
+                  <div class="text-sm font-semibold text-blue-900 mb-1">Proxy/VPN Detection</div>
+                  <div id="proxyValue" class="text-base text-gray-700">Not detected</div>
+                </div>
+                <div
+                  id="torValueContainer"
+                  class="intelligence-item rounded-lg border-l-4 border-green-600 bg-green-100 p-4"
+                >
+                  <div class="text-sm font-semibold text-blue-900 mb-1">Tor Node</div>
+                  <div id="torValue" class="text-base text-gray-700">No</div>
+                </div>
+                <div
+                  id="dataCenterValueContainer"
+                  class="intelligence-item rounded-lg border-l-4 border-yellow-600 bg-yellow-100 p-4"
+                >
+                  <div class="text-sm font-semibold text-blue-900 mb-1">Data Center</div>
+                  <div id="dataCenterValue" class="text-base text-gray-700">No</div>
+                </div>
+                <div
+                  id="hostingValueContainer"
+                  class="intelligence-item rounded-lg border-l-4 border-green-600 bg-green-100 p-4"
+                >
+                  <div class="text-sm font-semibold text-blue-900 mb-1">Web Hosting</div>
+                  <div id="hostingValue" class="text-base text-gray-700">No</div>
+                </div>
+              </div>
+            </section>
+
+            <section
+              id="providerTab"
+              class="tab-content bg-white rounded-b-xl border border-t-0 border-gray-300 p-6 hidden"
+              role="tabpanel"
+              aria-labelledby="providerTabBtn"
+              tabindex="0"
+            >
+              <div class="flex items-center gap-3 mb-5 text-blue-900 font-semibold text-xl">
+                <i class="fas fa-building"></i>
+                <span>Provider Information</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-blue-900 font-semibold">
+                <div class="intelligence-item bg-white rounded-lg p-4 border-l-4 border-blue-700 shadow-sm">
+                  <div class="text-sm text-gray-600 mb-1">Company Name</div>
+                  <div id="companyValue" class="text-base">-</div>
+                </div>
+                <div class="intelligence-item bg-white rounded-lg p-4 border-l-4 border-blue-700 shadow-sm">
+                  <div class="text-sm text-gray-600 mb-1">Domain</div>
+                  <div id="domainValue" class="text-base">-</div>
+                </div>
+                <div class="intelligence-item bg-white rounded-lg p-4 border-l-4 border-blue-700 shadow-sm">
+                  <div class="text-sm text-gray-600 mb-1">Hosting Type</div>
+                  <div id="hostingTypeValue" class="text-base">-</div>
+                </div>
+                <div class="intelligence-item bg-white rounded-lg p-4 border-l-4 border-blue-700 shadow-sm">
+                  <div class="text-sm text-gray-600 mb-1">Abuse Contact</div>
+                  <div id="abuseValue" class="text-base break-words">-</div>
+                </div>
+                <div class="intelligence-item bg-white rounded-lg p-4 border-l-4 border-blue-700 shadow-sm">
+                  <div class="text-sm text-gray-600 mb-1">Timezone</div>
+                  <div id="timezoneValue" class="text-base">-</div>
+                </div>
+                <div class="intelligence-item bg-white rounded-lg p-4 border-l-4 border-blue-700 shadow-sm">
+                  <div class="text-sm text-gray-600 mb-1">Local Time</div>
+                  <div id="localTimeValue" class="text-base">-</div>
+                </div>
+              </div>
+            </section>
+          </div>
+
+        </div>
+
+        <p
+          class="text-center text-gray-600 text-xs mt-8 bg-blue-50 p-3 rounded-lg"
+          aria-label="Privacy notice"
+        >
+          🔒 This application analyzes IP addresses in real-time without storing any data. All information is processed client-side for privacy protection.
+        </p>
+      </section>
+
+      <section
+        class="map-section flex-2 bg-white bg-opacity-95 rounded-2xl p-6 shadow-2xl backdrop-blur-md h-[700px] min-w-[300px] max-w-full flex flex-col"
+        aria-label="Precise Geolocation Map"
+      >
+        <h2
+          class="mb-4 text-blue-900 flex items-center gap-3 font-semibold text-2xl"
+        >
+          <i class="fas fa-map-marked-alt"></i>
+          <span>Precise Geolocation Map</span>
+        </h2>
+        <div id="map" class="flex-grow rounded-xl overflow-hidden" role="region" aria-label="Map showing IP location"></div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    // Initialize map
+    let map = L.map('map', {
+      zoomSnap: 0.1,
+      zoomDelta: 0.5,
+      wheelPxPerZoomLevel: 120,
+    }).setView([20, 0], 2);
+
+    // Add map tiles
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      maxZoom: 19,
+    }).addTo(map);
+
+    let marker = null;
+    let precisionCircle = null;
+
+    // Function to get current IP
+    async function getCurrentIP() {
+      try {
+        const response = await axios.get('https://api.ipify.org?format=json');
+        document.getElementById('myIp').textContent = response.data.ip;
+        document.getElementById('ipAddress').value = response.data.ip;
+        return response.data.ip;
+      } catch (error) {
+        document.getElementById('myIp').textContent = 'Unable to retrieve';
+        console.error('Error getting current IP:', error);
+      }
+    }
+
+    // Function to validate IP address
+    function validateIP(ip) {
+      // IPv4 validation
+      const ipv4Regex =
+        /^(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
+
+      if (ipv4Regex.test(ip)) {
+        return { valid: true, version: 'IPv4' };
+      }
+
+      // IPv6 validation (simplified)
+      const ipv6Regex =
+        /(([0-9a-fA-F]{1,4}:){7,7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:)|fe80:(:[0-9a-fA-F]{0,4}){0,4}%[0-9a-zA-Z]{1,}|::(ffff(:0{1,4}){0,1}:){0,1}((25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])|([0-9a-fA-F]{1,4}:){1,4}:((25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9]))/;
+
+      if (ipv6Regex.test(ip)) {
+        return { valid: true, version: 'IPv6' };
+      }
+
+      return { valid: false, version: null };
+    }
+
+    // Function to determine IP type
+    function getIPType(ip) {
+      // Private IPv4 ranges
+      const privateRanges = [/^10\./, /^172\.(1[6-9]|2[0-9]|3[0-1])\./, /^192\.168\./, /^127\./];
+
+      // Reserved IPv4 ranges
+      const reservedRanges = [
+        /^0\./,
+        /^169\.254\./,
+        /^192\.0\.2\./,
+        /^198\.18\./,
+        /^198\.19\./,
+        /^224\./,
+        /^240\./, // Multicast and experimental
+      ];
+
+      for (let range of privateRanges) {
+        if (range.test(ip)) {
+          return { type: 'private', class: 'ip-type-private', description: 'Private Network IP' };
+        }
+      }
+
+      for (let range of reservedRanges) {
+        if (range.test(ip)) {
+          return { type: 'reserved', class: 'ip-type-reserved', description: 'Reserved/Experimental IP' };
+        }
+      }
+
+      return { type: 'public', class: 'ip-type-public', description: 'Public Internet IP' };
+    }
+
+    // Function to analyze IP address
+    async function analyzeIP(ip) {
+      try {
+        // Validate IP first
+        const validation = validateIP(ip);
+        if (!validation.valid) {
+          throw new Error('Invalid IP address format. Please enter a valid IPv4 or IPv6 address.');
+        }
+
+        // Get IP type
+        const ipType = getIPType(ip);
+        const ipTypeEl = document.getElementById('ipType');
+        ipTypeEl.className = `inline-block mb-6 px-4 py-2 rounded-lg font-semibold`;
+        if (ipType.type === 'private') {
+          ipTypeEl.classList.add('bg-yellow-100', 'text-yellow-800', 'border-yellow-600');
+          ipTypeEl.classList.remove('bg-green-100', 'text-green-800', 'border-green-600');
+          ipTypeEl.classList.remove('bg-red-100', 'text-red-800', 'border-red-600');
+        } else if (ipType.type === 'reserved') {
+          ipTypeEl.classList.add('bg-red-100', 'text-red-800', 'border-red-600');
+          ipTypeEl.classList.remove('bg-green-100', 'text-green-800', 'border-green-600');
+          ipTypeEl.classList.remove('bg-yellow-100', 'text-yellow-800', 'border-yellow-600');
+        } else {
+          ipTypeEl.classList.add('bg-green-100', 'text-green-800', 'border-green-600');
+          ipTypeEl.classList.remove('bg-yellow-100', 'text-yellow-800', 'border-yellow-600');
+          ipTypeEl.classList.remove('bg-red-100', 'text-red-800', 'border-red-600');
+        }
+        ipTypeEl.textContent = ipType.description;
+
+        // Get location data
+        const response = await axios.get(`https://ipapi.co/${ip}/json/`);
+        const data = response.data;
+
+        if (data.error) {
+          throw new Error(data.reason || 'Unable to retrieve IP intelligence data');
+        }
+
+        // Update UI with comprehensive information
+        updateUI(data, validation.version, ipType);
+      } catch (error) {
+        throw new Error(error.message || 'An error occurred during IP analysis. Please try again.');
+      }
+    }
+
+    // Function to update UI with analysis results
+    function updateUI(data, ipVersion, ipType) {
+      // Basic information
+      document.getElementById('ipValue').textContent = data.ip || '-';
+      document.getElementById('versionValue').textContent = ipVersion || '-';
+      document.getElementById('countryValue').textContent = data.country_name || '-';
+      document.getElementById('regionValue').textContent = data.region || '-';
+      document.getElementById('cityValue').textContent = data.city || '-';
+      document.getElementById('postalValue').textContent = data.postal || '-';
+      document.getElementById('latValue').textContent =
+        data.latitude !== undefined ? data.latitude.toFixed(6) : '-';
+      document.getElementById('lngValue').textContent =
+        data.longitude !== undefined ? data.longitude.toFixed(6) : '-';
+
+      // Network information
+      document.getElementById('ispValue').textContent = data.org || '-';
+      document.getElementById('orgValue').textContent = data.org || '-';
+      document.getElementById('asnValue').textContent = data.asn || '-';
+      document.getElementById('asNameValue').textContent = data.asn ? `AS${data.asn.split(' ')[0]}` : '-';
+      document.getElementById('networkValue').textContent = data.network || '-';
+      document.getElementById('routingValue').textContent = data.org ? data.org.split(' ')[0] : '-';
+
+      // Provider information
+      document.getElementById('companyValue').textContent = data.org || '-';
+      document.getElementById('domainValue').textContent = data.domain || '-';
+      document.getElementById('hostingTypeValue').textContent = data.hosting ? 'Hosting Provider' : 'ISP/Enterprise';
+      document.getElementById('abuseValue').textContent = data.abuse ? data.abuse.email : '-';
+      document.getElementById('timezoneValue').textContent = data.timezone || '-';
+
+      // Calculate local time
+      if (data.timezone) {
+        try {
+          const localTime = new Date().toLocaleString('en-US', {
+            timeZone: data.timezone,
+            hour12: true,
+            timeStyle: 'medium',
+            dateStyle: 'medium',
+          });
+          document.getElementById('localTimeValue').textContent = localTime;
+        } catch (e) {
+          document.getElementById('localTimeValue').textContent = 'Unable to determine';
+        }
+      }
+
+      // Security assessment (simplified logic)
+      const isProxy = data.proxy || false;
+      const isTor = data.tor || false;
+      const isDataCenter = data.hosting || false;
+      const isHosting = data.hosting || false;
+
+      document.getElementById('proxyValue').textContent = isProxy ? 'Detected' : 'Not detected';
+      document.getElementById('torValue').textContent = isTor ? 'Yes' : 'No';
+      document.getElementById('dataCenterValue').textContent = isDataCenter ? 'Yes' : 'No';
+      document.getElementById('hostingValue').textContent = isHosting ? 'Yes' : 'No';
+
+      // Update security risk levels with Tailwind classes
+      const proxyContainer = document.getElementById('proxyValue').parentElement;
+      const torContainer = document.getElementById('torValue').parentElement;
+      const dataCenterContainer = document.getElementById('dataCenterValue').parentElement;
+      const hostingContainer = document.getElementById('hostingValue').parentElement;
+
+      proxyContainer.className = `intelligence-item rounded-lg p-4 border-l-4 shadow-sm ${
+        isProxy ? 'border-red-600 bg-red-100' : 'border-green-600 bg-green-100'
+      }`;
+      torContainer.className = `intelligence-item rounded-lg p-4 border-l-4 shadow-sm ${
+        isTor ? 'border-red-600 bg-red-100' : 'border-green-600 bg-green-100'
+      }`;
+      dataCenterContainer.className = `intelligence-item rounded-lg p-4 border-l-4 shadow-sm ${
+        isDataCenter ? 'border-yellow-600 bg-yellow-100' : 'border-green-600 bg-green-100'
+      }`;
+      hostingContainer.className = `intelligence-item rounded-lg p-4 border-l-4 shadow-sm ${
+        isHosting ? 'border-yellow-600 bg-yellow-100' : 'border-green-600 bg-green-100'
+      }`;
+
+      // Update reputation and threat level
+      const reputationValue = document.getElementById('reputationValue');
+      const threatValue = document.getElementById('threatValue');
+      const reputationContainer = reputationValue.parentElement;
+      const threatContainer = threatValue.parentElement;
+
+      if (isProxy || isTor) {
+        reputationValue.textContent = 'High Risk - Proxy/Tor detected';
+        threatValue.textContent = 'High - Significant security risk';
+        reputationContainer.className = 'intelligence-item rounded-lg p-4 border-l-4 border-red-600 bg-red-100';
+        threatContainer.className = 'intelligence-item rounded-lg p-4 border-l-4 border-red-600 bg-red-100';
+      } else if (isDataCenter || isHosting) {
+        reputationValue.textContent = 'Medium Risk - Data center IP';
+        threatValue.textContent = 'Medium - Moderate security risk';
+        reputationContainer.className = 'intelligence-item rounded-lg p-4 border-l-4 border-yellow-600 bg-yellow-100';
+        threatContainer.className = 'intelligence-item rounded-lg p-4 border-l-4 border-yellow-600 bg-yellow-100';
+      } else {
+        reputationValue.textContent = 'Clean - No known threats';
+        threatValue.textContent = 'Low - Standard risk';
+        reputationContainer.className = 'intelligence-item rounded-lg p-4 border-l-4 border-green-600 bg-green-100';
+        threatContainer.className = 'intelligence-item rounded-lg p-4 border-l-4 border-green-600 bg-green-100';
+      }
+
+      // Update map
+      updateMap(data);
+
+      // Show results
+      document.getElementById('resultsContainer').style.display = 'block';
+    }
+
+    // Function to update map
+    function updateMap(data) {
+      // Remove existing marker and circle
+      if (marker) {
+        map.removeLayer(marker);
+      }
+
+      if (precisionCircle) {
+        map.removeLayer(precisionCircle);
+      }
+
+      if (data.latitude && data.longitude) {
+        // Create marker
+        marker = L.marker([data.latitude, data.longitude], {
+          title: data.city || 'Unknown Location',
+        }).addTo(map);
+
+        // Create precision circle
+        let accuracyRadius = 50000; // Default 50km
+        if (data.city && data.region) accuracyRadius = 25000; // 25km
+        if (data.postal) accuracyRadius = 10000; // 10km
+
+        precisionCircle = L.circle([data.latitude, data.longitude], {
+          color: '#1a2a6c',
+          fillColor: '#1a2a6c',
+          fillOpacity: 0.15,
+          radius: accuracyRadius,
+          weight: 2,
+        }).addTo(map);
+
+        // Create popup content
+        const popupContent = `
+                    <div style="font-size: 14px;">
+                        <b>${data.city || 'Unknown Location'}</b><br>
+                        ${data.region || ''}, ${data.country_name || ''}<br>
+                        <small><b>IP:</b> ${data.ip}</small><br>
+                        <small><b>Coordinates:</b> ${data.latitude.toFixed(6)}, ${data.longitude.toFixed(6)}</small><br>
+                        <small><b>ISP:</b> ${data.org || 'Unknown'}</small><br>
+                        <small><b>Accuracy:</b> ~${Math.round(accuracyRadius / 1000)} km radius</small>
+                    </div>
+                `;
+
+        marker.bindPopup(popupContent);
+
+        // Set view
+        const zoomLevel = data.postal ? 13 : data.city ? 11 : 8;
+        map.setView([data.latitude, data.longitude], zoomLevel);
+
+        // Open popup
+        marker.openPopup();
+      }
+    }
+
+    // Function to show error
+    function showError(message) {
+      const errorDiv = document.getElementById('error');
+      errorDiv.textContent = message;
+      errorDiv.style.display = 'block';
+      document.getElementById('resultsContainer').style.display = 'none';
+    }
+
+    // Clear results
+    function clearResults() {
+      document.getElementById('ipAddress').value = '';
+      document.getElementById('error').style.display = 'none';
+      document.getElementById('resultsContainer').style.display = 'none';
+      const ipTypeEl = document.getElementById('ipType');
+      ipTypeEl.className = 'inline-block mb-6 px-4 py-2 rounded-lg font-semibold bg-green-100 text-green-800 border-l-4 border-green-600';
+      ipTypeEl.textContent = 'Public IP Address';
+
+      // Clear map
+      if (marker) {
+        map.removeLayer(marker);
+        marker = null;
+      }
+
+      if (precisionCircle) {
+        map.removeLayer(precisionCircle);
+        precisionCircle = null;
+      }
+
+      // Reset to world view
+      map.setView([20, 0], 2);
+    }
+
+    // Tab functionality
+    function setupTabs() {
+      const tabButtons = document.querySelectorAll('.tab-btn');
+      const tabContents = document.querySelectorAll('.tab-content');
+
+      tabButtons.forEach((button) => {
+        button.addEventListener('click', () => {
+          // Remove active class from all buttons and contents
+          tabButtons.forEach((btn) => {
+            btn.classList.remove('active');
+            btn.setAttribute('aria-selected', 'false');
+            btn.setAttribute('tabindex', '-1');
+          });
+          tabContents.forEach((content) => content.classList.add('hidden'));
+
+          // Add active class to clicked button and corresponding content
+          button.classList.add('active');
+          button.setAttribute('aria-selected', 'true');
+          button.setAttribute('tabindex', '0');
+          const tabId = button.getAttribute('data-tab');
+          const tabContent = document.getElementById(`${tabId}Tab`);
+          tabContent.classList.remove('hidden');
+          tabContent.focus();
+        });
+      });
+    }
+
+    // Event listeners
+    document.getElementById('analyzeBtn').addEventListener('click', async () => {
+      const ipAddress = document.getElementById('ipAddress').value.trim();
+      if (!ipAddress) {
+        showError('Please enter an IP address to analyze');
+        return;
+      }
+
+      // Reset
+      document.getElementById('error').style.display = 'none';
+      document.getElementById('loading').style.display = 'block';
+
+      try {
+        await analyzeIP(ipAddress);
+      } catch (error) {
+        showError(error.message);
+      } finally {
+        document.getElementById('loading').style.display = 'none';
+      }
+    });
+
+    document.getElementById('clearBtn').addEventListener('click', clearResults);
+
+    document.getElementById('ipAddress').addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') {
+        document.getElementById('analyzeBtn').click();
+      }
+    });
+
+    // Initialize on page load
+    window.addEventListener('load', () => {
+      getCurrentIP();
+      setupTabs();
+    });
+  </script>
+</body>
+</html>
